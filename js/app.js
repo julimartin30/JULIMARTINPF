@@ -248,6 +248,9 @@
       'div.acceso.acceso-tras-intro',
       { id: 'acceso' },
       el('h2.titulo-acceso', 'Entra en tu cuenta'),
+      /Android/i.test(navigator.userAgent) && !enAppAndroid()
+        ? el('a.descarga-android', { href: 'descargas/trackme.apk', download: 'trackme.apk' }, el('b', '¿Tienes Android?'), el('span', 'Descarga la app con el widget del calendario'))
+        : '',
       el('div.tarjeta', form),
         !hayEntrenador &&
           el(
@@ -318,6 +321,28 @@
     nombre.focus();
   }
 
+  /* ---------- App Android: puente con el widget del calendario ---------- */
+  const enAppAndroid = () => !!(window.TrackmeAndroid && window.TrackmeAndroid.guardarAcceso);
+  /** Pasa al widget el resumen del calendario (unos 40 días atrás y 70 adelante) ya calculado por la app. */
+  function widgetCalendario(datos) {
+    if (!enAppAndroid() || !datos) return;
+    try {
+      const h = Datos.hoy();
+      const desde = Datos.sumarDias(h, -40);
+      const hasta = Datos.sumarDias(h, 70);
+      const res = {};
+      (datos.sesiones || [])
+        .filter((x) => x.fecha >= desde && x.fecha <= hasta)
+        .forEach((x) => {
+          const cs = Datos.cumplimientoSesion(x, (datos.registros || {})[x.id]);
+          (res[x.fecha] = res[x.fecha] || []).push({ t: x.titulo || 'Sesión', e: cs.estado, p: cs.pct || 0 });
+        });
+      window.TrackmeAndroid.guardarCalendario(JSON.stringify(res));
+    } catch (e) {
+      console.warn('Widget:', e);
+    }
+  }
+
   async function iniciar(s) {
     document.body.classList.remove('en-acceso');
     S.sesion = s;
@@ -325,12 +350,24 @@
     if (s.rol === 'atleta') {
       await Datos.aplicarPendientes(s);
       Datos.enviarPendientes(s).then((ok) => ok && pintarBarra());
+      // En la app Android, el widget necesita poder leer (y descifrar) el calendario de este atleta
+      if (enAppAndroid()) {
+        try {
+          window.TrackmeAndroid.guardarAcceso(JSON.stringify({ ruta: s.ruta, dek: Cripto.b64(s.dek) }));
+        } catch (e) {}
+        widgetCalendario(s.datos);
+      }
     }
     if (!location.hash) history.replaceState(null, '', '#/');
     render();
   }
 
   function salir() {
+    if (enAppAndroid()) {
+      try {
+        window.TrackmeAndroid.borrarAcceso();
+      } catch (e) {}
+    }
     Datos.olvidar();
     Datos.usarGitHub(null);
     S.sesion = null;
@@ -2423,6 +2460,7 @@
   async function refrescarAtleta() {
     await Datos.releer(S.sesion).catch(() => (S.sesion.sinConexion = true));
     await Datos.aplicarPendientes(S.sesion);
+    widgetCalendario(S.sesion.datos);
     return S.sesion.datos;
   }
 
@@ -2585,7 +2623,16 @@
       pestanasAtleta(''),
       el('a.volver', { href: '#/' }, '← Mi perfil'),
       el('h1.titulo-blanco', 'Mi cuenta'),
-      el('div.tarjeta', el('p', el('b', 'Usuario: '), S.sesion.datos.atleta.usuario), el('button.btn', { type: 'button', onclick: () => cambiarMiPassword() }, 'Cambiar contraseña'))
+      el('div.tarjeta', el('p', el('b', 'Usuario: '), S.sesion.datos.atleta.usuario), el('button.btn', { type: 'button', onclick: () => cambiarMiPassword() }, 'Cambiar contraseña')),
+      !enAppAndroid()
+        ? el(
+            'div.tarjeta',
+            el('h2', 'App para Android'),
+            el('p', 'Instala la app de TRACKME en tu móvil Android para tener el widget del calendario en la pantalla de inicio.'),
+            el('a.btn.btn-primario', { href: 'descargas/trackme.apk', download: 'trackme.apk' }, 'Descargar app Android'),
+            el('p.ayuda', 'Al abrir el archivo, Android te pedirá permiso para instalar apps de este origen. Después, mantén pulsada la pantalla de inicio → Widgets → TRACKME.')
+          )
+        : '',
     );
   }
 
@@ -2663,6 +2710,7 @@
       clearTimeout(temporizador);
       const hacer = async () => {
         const ok = await Datos.guardarRegistro(S.sesion, sid, JSON.parse(JSON.stringify(reg)));
+        widgetCalendario(S.sesion.datos);
         estadoGuardado.textContent = ok ? '✓ Guardado y enviado' : '⏳ Guardado en el móvil. Se enviará al recuperar la conexión.';
         return ok;
       };

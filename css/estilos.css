@@ -650,3 +650,7 @@ body.en-acceso main { padding-top: 0; }
 .objetivos-periodo .lista-objetivos { margin-top: 8px; }
 .objetivos-periodo .lista-objetivos li::before, .objetivos-generales .lista-objetivos li::before { background: var(--acento); }
 .objetivos-generales { border-left: 5px solid var(--tinta); }
+
+/* Descarga de la app Android */
+.descarga-android { display: grid; gap: 2px; text-align: center; background: var(--tinta); color: #fff; text-decoration: none; border-radius: var(--radio); padding: 12px 16px; margin-bottom: 14px; }
+.descarga-android span { font-size: 0.88rem; opacity: 0.85; }

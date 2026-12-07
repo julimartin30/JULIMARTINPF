@@ -1,5 +1,5 @@
 /* Permite abrir la app sin cobertura (tras haberla abierto una vez con conexión). */
-const CACHE = 'trackme-v9';
+const CACHE = 'trackme-v10';
 const BASE = [
   './',
   'index.html',
@@ -34,7 +34,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/data/')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/data/') || url.pathname.includes('/descargas/')) return;
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then((r) => {

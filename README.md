@@ -32,6 +32,8 @@ Funciona entera en **GitHub Pages**: no hace falta servidor ni base de datos. Lo
 
 **Pantalla de inicio:** antes de entrar aparece la pista del logo con un corredor dando vueltas. Al deslizar hacia abajo aparece el lema «REPEAT IT, CONSISTENTLY.» y, al seguir, las cajas de usuario y contraseña (también hay un botón «Ir al acceso»). Con «reducir movimiento» activado en el móvil se muestra todo estático.
 
+**App Android con widget:** los atletas con Android pueden instalar la app de TRACKME (`descargas/trackme.apk`, enlace en «Mi cuenta» y en la pantalla de acceso desde un Android) y añadir el widget «Calendario TRACKME», que muestra su mes con las sesiones de cada día. Detalles en `android/README.md`.
+
 ## Cómo se calcula el cumplimiento
 
 Cada serie pautada vale de 0 a 100 %:
@@ -92,6 +94,8 @@ assets/               Logotipo (pista), iconos y tipografía Archivo (licencia S
 css/estilos.css       Estilos
 data/                 Datos cifrados (los crea la app)
 sw.js, manifest.webmanifest   Uso sin conexión e instalación en el móvil
+android/              App Android (abre la web) con el widget del calendario
+descargas/trackme.apk APK firmado para instalar en Android
 ```
 
 ### Añadir ejercicios al catálogo

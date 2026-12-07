@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TRACKME</string>
+    <string name="widget_nombre">Calendario TRACKME</string>
+    <string name="widget_descripcion">Tu planificación del mes con las sesiones de cada día</string>
+</resources>
