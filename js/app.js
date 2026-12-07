@@ -850,8 +850,22 @@
   const mesValido = (m) => (/^\d{4}-\d{2}$/.test(m || '') ? m : Datos.hoy().slice(0, 7));
 
   function pintarPlanificacion(contenido, a, d, mesArg) {
+    const mes = mesValido(mesArg);
+    const [Y, M] = mes.split('-').map(Number);
+    const objMes = objetivosDe(d, 'mes', mes);
     contenido.replaceChildren(
-      ...calendarioMes(d, mesValido(mesArg), {
+      tarjetaObjetivos(`Objetivos de ${MESES[M - 1]} ${Y}`, objMes, async () => {
+        const t = await dialogoObjetivos(`Objetivos de ${MESES[M - 1]} ${Y}`, objMes);
+        if (t == null) return;
+        try {
+          await guardarObjetivosPeriodo(a, 'mes', mes, t);
+          aviso('Objetivos del mes guardados');
+          render();
+        } catch (e) {
+          aviso(errorTexto(e), 'error');
+        }
+      }, 'Sin objetivos para este mes.'),
+      ...calendarioMes(d, mes, {
         titulo: 'Calendario de ' + a.nombre,
         mas: true,
         hrefMes: (m) => `#/atleta/${a.id}/plan/${m}`,
@@ -904,7 +918,19 @@
       );
     });
     const fila = el('div.microciclo', tarjetas);
+    const objSem = objetivosDe(d, 'semana', lun);
     contenido.replaceChildren(
+      tarjetaObjetivos(`Objetivos de la semana (${titulo})`, objSem, async () => {
+        const t = await dialogoObjetivos(`Objetivos de la semana del ${titulo}`, objSem);
+        if (t == null) return;
+        try {
+          await guardarObjetivosPeriodo(a, 'semana', lun, t);
+          aviso('Objetivos de la semana guardados');
+          render();
+        } catch (e) {
+          aviso(errorTexto(e), 'error');
+        }
+      }, 'Sin objetivos para esta semana.'),
       el(
         'div.cal-nav',
         el('a.btn.btn-peq.btn-claro', { href: base + Datos.sumarDias(lun, -7), 'aria-label': 'Semana anterior' }, '‹'),
@@ -1505,11 +1531,52 @@
   }
 
   /* ================= PERFIL DEL ATLETA (atleta y entrenador) ================= */
-  const PLAZOS = [
-    ['corto', 'Corto plazo', 'p. ej. bajar de 5 min/km en 5 km', 'Próximas semanas'],
-    ['medio', 'Medio plazo', 'p. ej. terminar una media maratón', 'Próximos meses'],
-    ['largo', 'Largo plazo', 'p. ej. competir en el campeonato nacional', 'Este año o más'],
-  ];
+  /** Objetivos generales del perfil. Si vienen de la versión anterior (corto/medio/largo), se juntan en una lista. */
+  const objetivosGenerales = (p) => {
+    const o = (p && p.objetivos) || {};
+    if (o.general != null) return o.general;
+    return ['largo', 'medio', 'corto'].map((k) => o[k]).filter(Boolean).join('\n');
+  };
+  /** Lista con un punto por línea. */
+  const listaPuntos = (texto) =>
+    el(
+      'ul.lista-objetivos',
+      String(texto)
+        .split('\n')
+        .map((l) => l.replace(/^\s*[-•·*]\s*/, '').trim())
+        .filter(Boolean)
+        .map((l) => el('li', l))
+    );
+  /** Tarjeta de objetivos (generales, del mes o de la semana). Con `editar`, muestra el botón para cambiarlos. */
+  function tarjetaObjetivos(titulo, texto, editar, vacio) {
+    return el(
+      'section.tarjeta.objetivos-periodo',
+      el('div.fila-sep', el('h2', titulo), editar && el('button.btn.btn-peq', { type: 'button', onclick: editar }, texto ? 'Editar' : '+ Fijar objetivos')),
+      texto && texto.trim() ? listaPuntos(texto) : el('p.meta', vacio)
+    );
+  }
+  async function dialogoObjetivos(titulo, texto) {
+    const ta = el('textarea', { rows: 6, placeholder: 'Un objetivo por línea' }, texto || '');
+    const r = await dialogo({
+      titulo,
+      cuerpo: [el('p.ayuda', 'Escribe un objetivo por línea: cada línea aparecerá como un punto de la lista.'), ta],
+      botones: [
+        { texto: 'Cancelar', valor: null },
+        { texto: 'Guardar', valor: true, primario: true },
+      ],
+    });
+    return r ? ta.value.trim() : null;
+  }
+  /** El entrenador guarda los objetivos de un mes ('mes', 'AAAA-MM') o de una semana ('semana', lunes 'AAAA-MM-DD'). */
+  async function guardarObjetivosPeriodo(a, tipo, clave, texto) {
+    S.atletas[a.id] = await Datos.modificarAtleta(a, (d) => {
+      d.objetivosPeriodo = d.objetivosPeriodo || { mes: {}, semana: {} };
+      d.objetivosPeriodo[tipo] = d.objetivosPeriodo[tipo] || {};
+      if (texto) d.objetivosPeriodo[tipo][clave] = texto;
+      else delete d.objetivosPeriodo[tipo][clave];
+    });
+  }
+  const objetivosDe = (d, tipo, clave) => ((d.objetivosPeriodo || {})[tipo] || {})[clave] || '';
 
   function fotoPerfil(perfil, nombre, clase = '') {
     if (perfil && perfil.foto) return el('img.foto-perfil' + clase, { src: perfil.foto, alt: 'Foto de ' + nombre });
@@ -1520,7 +1587,7 @@
   function pintarPerfil(contenido, datos, op) {
     const repintar = () => pintarPerfil(contenido, datos, op);
     const p = datos.perfil || {};
-    const obj = p.objetivos || {};
+    const generales = objetivosGenerales(p);
     const nombre = datos.atleta.nombre;
     const peso = ultimoPeso(datos);
     const altura = Datos.num(p.altura);
@@ -1553,13 +1620,8 @@
             )
           )
         ),
-        el('h2.titulo-seccion', 'Objetivos'),
-        el(
-          'div.objetivos-plazo',
-          PLAZOS.map(([k, t, , cuando]) =>
-            el('section.tarjeta.plazo.plazo-' + k, el('div.plazo-cab', el('b', t), el('small', cuando)), obj[k] ? el('ul.lista-objetivos', String(obj[k]).split('\n').map((l) => l.replace(/^\s*[-•·*]\s*/, '').trim()).filter(Boolean).map((l) => el('li', l))) : el('p.meta', 'Sin definir'))
-          )
-        ),
+        el('h2.titulo-seccion', 'Objetivos generales'),
+        el('section.tarjeta.objetivos-generales', generales ? listaPuntos(generales) : el('p.meta', op.esAtleta ? 'Tu entrenador aún no ha fijado tus objetivos generales.' : 'Sin definir. Fíjalos con «Editar perfil».')),
         el('h2.titulo-seccion', 'Consideraciones'),
         el('section.tarjeta.consideraciones', p.consideraciones ? parrafos(p.consideraciones) : el('p.meta', 'Lesiones, alergias, horarios, material disponible… Aún no hay nada apuntado.')),
         p.actualizado && el('p.ayuda-blanca', 'Perfil actualizado el ' + new Date(p.actualizado).toLocaleDateString('es-ES')),
@@ -1570,7 +1632,8 @@
     }
 
     // Edición
-    const x = JSON.parse(JSON.stringify({ ...p, objetivos: { ...obj } }));
+    const x = JSON.parse(JSON.stringify({ ...p }));
+    x.general = generales;
     const vista = el('div.vista-foto');
     const pintarFoto = () => vista.replaceChildren(fotoPerfil(x, nombre, '.grande'));
     pintarFoto();
@@ -1598,7 +1661,8 @@
           altura: Datos.num(x.altura),
           nacimiento: x.nacimiento || null,
           deporte: (x.deporte || '').trim(),
-          objetivos: Object.fromEntries(PLAZOS.map(([k]) => [k, (x.objetivos[k] || '').trim()])),
+          // Los objetivos generales solo los fija el entrenador
+          ...(op.esAtleta ? {} : { objetivos: { general: (x.general || '').trim() } }),
           consideraciones: (x.consideraciones || '').trim(),
         });
         if (nuevos) Object.assign(datos, nuevos);
@@ -1628,12 +1692,14 @@
         ),
         el('p.ayuda', 'El peso se toma de la última medición de Evolución.')
       ),
-      el(
-        'section.tarjeta',
-        el('h2', 'Objetivos'),
-        el('p.ayuda', 'Escribe un objetivo por línea: cada línea aparecerá como un punto de la lista.'),
-        PLAZOS.map(([k, t, ej, cuando]) => campo(`${t} (${cuando.toLowerCase()})`, el('textarea', { rows: 3, placeholder: ej, oninput: (e) => (x.objetivos[k] = e.target.value) }, x.objetivos[k] || '')))
-      ),
+      op.esAtleta
+        ? ''
+        : el(
+            'section.tarjeta',
+            el('h2', 'Objetivos generales'),
+            el('p.ayuda', 'Un objetivo por línea: cada línea aparecerá como un punto. Los objetivos del mes y de la semana se fijan en las pestañas Planificación y Semana.'),
+            el('textarea', { rows: 5, placeholder: 'p. ej. Competir en el Campeonato de España', oninput: (e) => (x.general = e.target.value) }, x.general || '')
+          ),
       el(
         'section.tarjeta',
         el('h2', 'Consideraciones'),
@@ -2433,6 +2499,7 @@
         el('span.ayuda-blanca', c.pct == null ? '' : `Cumplimiento últimas 4 semanas: ${c.pct}%`)
       ),
       tarjetaHoyAtleta(d, deHoy, sinTerminar, boton),
+      objetivosDe(d, 'mes', mes) ? tarjetaObjetivos(`Objetivos de ${MESES[+mes.slice(5) - 1]}`, objetivosDe(d, 'mes', mes), null, '') : '',
       ...calendarioMes(d, mes, {
         titulo: 'Tu preparación',
         hrefMes: (m) => '#/calendario/' + m,
@@ -2486,6 +2553,7 @@
     app.replaceChildren(
       pestanasAtleta('microciclo'),
       avisoModo() || '',
+      objetivosDe(d, 'semana', lun) ? tarjetaObjetivos('Objetivos de la semana', objetivosDe(d, 'semana', lun), null, '') : '',
       el(
         'div.cal-nav',
         el('a.btn.btn-peq.btn-claro', { href: '#/microciclo/' + Datos.sumarDias(lun, -7), 'aria-label': 'Semana anterior' }, '‹'),

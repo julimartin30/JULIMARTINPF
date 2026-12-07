@@ -643,3 +643,10 @@ body.en-acceso main { padding-top: 0; }
 .sesion-dia { min-width: 0; overflow: hidden; }
 .sesion-dia .chip { white-space: normal; max-width: 100%; }
 .sesion-dia .medidor { min-width: 0; }
+
+/* Objetivos generales, del mes y de la semana */
+.objetivos-periodo { border-left: 5px solid var(--acento); }
+.objetivos-periodo h2 { margin: 0; font-size: 1.05rem; }
+.objetivos-periodo .lista-objetivos { margin-top: 8px; }
+.objetivos-periodo .lista-objetivos li::before, .objetivos-generales .lista-objetivos li::before { background: var(--acento); }
+.objetivos-generales { border-left: 5px solid var(--tinta); }
