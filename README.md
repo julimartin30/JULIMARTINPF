@@ -22,7 +22,8 @@ Las pautas de alimentación y pasos se guardan con la fecha desde la que rigen, 
   - **Pasos:** su pauta de pasos y una rueda para apuntar los pasos de cada día (girar a la derecha suma 100 por muesca, a la izquierda resta; una vuelta son 6.000; también hay botones de ±100 y ±1.000). Parte de los últimos pasos registrados o de la pauta. Con la gráfica frente a la pauta.
   - **Evolución** (dentro de Mi perfil): cuatro tarjetas cuadradas con una gráfica pequeña y un resumen (por ejemplo «Peso 76,5 kg (−2,5 %)»): peso corporal, volumen de entrenamiento por grupo muscular, kilómetros según su intensidad (zonas Z1–Z5) y suma de 6 pliegues cutáneos. Al pulsar una tarjeta se abre el detalle: gráfica completa, tabla de datos y, en peso y pliegues, la lista de mediciones para editarlas. El atleta y el entrenador pueden añadir mediciones de peso y pliegues.
     - En peso y pliegues, el porcentaje compara la última medición con la primera del periodo elegido. En volumen y kilómetros, la última semana completa con la anterior.
-- **Cada ejercicio lleva una ilustración animada** que muestra el movimiento, además de los pasos para hacerlo y los errores a evitar. Hay 24 ejercicios de serie (incluida la carrera, que se mide en kilómetros y zona) y el entrenador puede crear los suyos (reutilizando un dibujo, con una foto o con un enlace a vídeo).
+- **Cada ejercicio lleva una ilustración animada** que muestra el movimiento, además de los pasos para hacerlo y los errores a evitar. El catálogo tiene **231 ejercicios** organizados por zona muscular (pectoral, espalda, hombro, trapecio, bíceps, tríceps, antebrazo, abdomen, glúteos, cuádriceps, isquiosurales, gemelos, aductores, potencia y carrera), y el entrenador puede crear los suyos (reutilizando un dibujo, con una foto o con un enlace a vídeo).
+  - 207 de ellos son los ejercicios indexados de la *Guía de ejercicios para hipertrofia* (Sergio M. Coach, 2021): de la guía se toman solo el nombre y la zona muscular. Las explicaciones están escritas para esta app por patrón de movimiento (con notas según material y variante) y la ilustración muestra el patrón, por lo que es orientativa.
 
 Si se edita una sesión diseñada, se actualizan también los días en que estaba programada y que el atleta aún no ha registrado. Las ya registradas no cambian.
 
@@ -80,6 +81,7 @@ index.html            La app (entrenador y atleta)
 js/app.js             Pantallas
 js/datos.js           Ficheros cifrados, sincronización, cola sin conexión y cálculo del cumplimiento
 js/figuras.js         Ilustraciones animadas y catálogo de ejercicios (pasos y claves)
+js/catalogo-guia.js   Catálogo ampliado (ejercicios de la guía de hipertrofia) y explicaciones por patrón
 js/graficas.js        Gráficas de evolución (SVG, sin librerías)
 js/rueda.js           Rueda giratoria para elegir los pasos
 js/cripto.js          Cifrado

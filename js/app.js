@@ -101,6 +101,7 @@
     return el(
       'div.ficha',
       def.musculos && el('p', el('b', 'Trabaja: '), def.musculos),
+      def.dibujoAproximado && el('p.meta', 'La ilustración es orientativa: muestra el patrón de movimiento, no la máquina o el agarre exactos.'),
       def.material && el('p', el('b', 'Material: '), def.material),
       pasos && el('h4', 'Cómo se hace'),
       pasos && el('ol.pasos', pasos.map((p) => el('li', p))),
@@ -119,10 +120,14 @@
   }
 
   /** Selector de ejercicios con dibujos. Devuelve el id elegido (o null). */
+  const sinTildes = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
   function elegirEjercicio() {
     return new Promise((resolver) => {
       const todos = [...propios().map(completarDef), ...catalogo()];
-      const grupos = ['Todos', ...new Set(todos.map((e) => e.grupo || 'Otros'))];
+      const zonaDe = (e) => e.zona || e.grupo || 'Otros';
+      const presentes = new Set(todos.map(zonaDe));
+      const grupos = ['Todos', ...(Figuras.ZONAS || []).filter((z) => presentes.has(z)), ...[...presentes].filter((z) => !(Figuras.ZONAS || []).includes(z))];
       let grupo = 'Todos';
       let texto = '';
       const d = el('dialog.dialogo.dialogo-ancho');
@@ -133,10 +138,10 @@
         resolver(v);
       };
       const pintar = () => {
-        const t = texto.toLowerCase();
+        const t = sinTildes(texto);
         rejilla.replaceChildren(
           ...todos
-            .filter((e) => (grupo === 'Todos' || (e.grupo || 'Otros') === grupo) && (!t || e.nombre.toLowerCase().includes(t)))
+            .filter((e) => (grupo === 'Todos' || zonaDe(e) === grupo) && (!t || sinTildes(e.nombre + ' ' + (e.material || '')).includes(t)))
             .map((e) =>
               el(
                 'button.tarjeta-ej',
@@ -2022,18 +2027,20 @@
     const tarjeta = (e, editable) =>
       el(
         'div.tarjeta-ej.estatica',
-        el('button.tarjeta-ej-ver', { type: 'button', onclick: () => verEjercicio(completarDef(e)) }, Figuras.ilustracion(completarDef(e), { compacto: true }), el('span', e.nombre), el('small', e.grupo || '')),
+        el('button.tarjeta-ej-ver', { type: 'button', onclick: () => verEjercicio(completarDef(e)) }, Figuras.ilustracion(completarDef(e), { compacto: true }), el('span', e.nombre), el('small', e.material || e.grupo || '')),
         editable && el('button.btn.btn-peq', { type: 'button', onclick: () => editarPropio(e) }, 'Editar')
       );
     const grupos = {};
-    catalogo().forEach((e) => (grupos[e.grupo] = grupos[e.grupo] || []).push(e));
+    (Figuras.ZONAS || []).forEach((z) => (grupos[z] = []));
+    catalogo().forEach((e) => (grupos[e.zona || e.grupo] = grupos[e.zona || e.grupo] || []).push(e));
+    Object.keys(grupos).forEach((z) => !grupos[z].length && delete grupos[z]);
     app.replaceChildren(
       pestanasEntrenador('ejercicios'),
       el('div.cabecera', el('h1', 'Ejercicios'), el('button.btn.btn-primario', { type: 'button', onclick: () => editarPropio(null) }, '+ Ejercicio propio')),
       el('p.ayuda-blanca', 'Pulsa un ejercicio para ver la animación y la explicación que verá el atleta. Si falta alguno, créalo: puedes reutilizar un dibujo, subir una foto o enlazar un vídeo.'),
-      pr.length > 0 && el('h2.titulo-seccion', 'Tus ejercicios'),
-      pr.length > 0 && el('div.rejilla-ej', pr.map((e) => tarjeta(e, true))),
-      ...Object.entries(grupos).flatMap(([g, l]) => [el('h2.titulo-seccion', g), el('div.rejilla-ej', l.map((e) => tarjeta(e, false)))])
+      ...(pr.length ? [el('h2.titulo-seccion', 'Tus ejercicios'), el('div.rejilla-ej', pr.map((e) => tarjeta(e, true)))] : []),
+      el('p.ayuda-blanca', `${catalogo().length} ejercicios. Los nombres del bloque de hipertrofia proceden de la «Guía de ejercicios para hipertrofia» (Sergio M. Coach); las explicaciones y dibujos son de esta app.`),
+      ...Object.entries(grupos).flatMap(([g, l]) => [el('h2.titulo-seccion', `${g} (${l.length})`), el('div.rejilla-ej', l.map((e) => tarjeta(e, false)))])
     );
   }
 

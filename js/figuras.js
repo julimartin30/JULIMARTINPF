@@ -43,35 +43,42 @@
   function esqueleto(p) {
     const cadera = p.cadera || [100, 81];
     const t = p.t == null ? 90 : p.t;
-    const hombro = mas(cadera, dir(t, L.tronco));
-    const cuello = mas(hombro, dir(p.c == null ? t : p.c, L.cuello));
+    // eh: elevación de hombros (encogimientos); la cabeza no se mueve
+    const eh = p.eh || 0;
+    const hombro = mas(cadera, dir(t, L.tronco + eh));
+    const cuello = mas(hombro, dir(p.c == null ? t : p.c, Math.max(0.5, L.cuello - eh)));
     const cabeza = mas(cuello, dir(p.c == null ? t : p.c, L.cabeza));
     const ojo = mas(cabeza, dir((p.c == null ? t : p.c) - 90, 4.2));
 
+    // Vista de frente: hombros y caderas separados (hs / hc = media anchura)
+    const ladoH = (n) => mas(hombro, [(n === 1 ? 1 : -1) * (p.hs || 0), 0]);
+    const ladoC = (n) => mas(cadera, [(n === 1 ? 1 : -1) * (p.hc || 0), 0]);
     const pierna = (n) => {
       const tob = p['tob' + n] || p.tob1;
+      const cad = ladoC(n);
       let rodilla, tobillo;
       if (tob) {
-        [rodilla, tobillo] = ik(cadera, tob, L.muslo, L.pierna, p['dr' + n] || p.dr1 || 1);
+        [rodilla, tobillo] = ik(cad, tob, L.muslo, L.pierna, p['dr' + n] || p.dr1 || 1);
       } else {
         const m = p['m' + n] != null ? p['m' + n] : p.m1 != null ? p.m1 : 270;
         const pp = p['p' + n] != null ? p['p' + n] : p.p1 != null ? p.p1 : 270;
-        rodilla = mas(cadera, dir(m, L.muslo));
+        rodilla = mas(cad, dir(m, L.muslo));
         tobillo = mas(rodilla, dir(pp, L.pierna));
       }
       const f = p['f' + n] != null ? p['f' + n] : p.f1 != null ? p.f1 : 0;
-      return { rodilla, tobillo, punta: mas(tobillo, dir(f, L.pie)) };
+      return { raiz: cad, rodilla, tobillo, punta: mas(tobillo, dir(f, L.pie)) };
     };
     const brazo = (n) => {
       const mano = p['mano' + n] || p.mano1;
+      const hom = ladoH(n);
       if (mano) {
-        const [codo, m] = ik(hombro, mano, L.brazo, L.antebrazo, p['db' + n] || p.db1 || -1);
-        return { codo, mano: m };
+        const [codo, m] = ik(hom, mano, L.brazo, L.antebrazo, p['db' + n] || p.db1 || -1);
+        return { raiz: hom, codo, mano: m };
       }
       const b = p['b' + n] != null ? p['b' + n] : p.b1 != null ? p.b1 : 270;
       const a = p['a' + n] != null ? p['a' + n] : p.a1 != null ? p.a1 : 270;
-      const codo = mas(hombro, dir(b, L.brazo));
-      return { codo, mano: mas(codo, dir(a, L.antebrazo)) };
+      const codo = mas(hom, dir(b, L.brazo));
+      return { raiz: hom, codo, mano: mas(codo, dir(a, L.antebrazo)) };
     };
     return { cadera, hombro, cuello, cabeza, ojo, p1: pierna(1), p2: pierna(2), b1: brazo(1), b2: brazo(2) };
   }
@@ -102,7 +109,7 @@
   const linea = (pts) => 'M' + pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
 
   function dibujarAccesorio(g, acc, esq) {
-    const sitio = (s) => (s === 'mano2' ? esq.b2.mano : s === 'hombro' ? esq.hombro : esq.b1.mano);
+    const sitio = (s) => (s === 'mano2' ? esq.b2.mano : s === 'hombro' ? esq.hombro : s === 'tob1' ? esq.p1.tobillo : s === 'tob2' ? esq.p2.tobillo : esq.b1.mano);
     if (acc.tipo === 'barra') {
       const [x, y] = sitio(acc.en);
       const r = acc.r || 13;
@@ -117,6 +124,27 @@
         nodo('rect', { x: x - 10, y: y - 6, width: 5, height: 12, rx: 1.5, fill: lejos ? '#e8a59f' : COLOR.disco }, g);
         nodo('rect', { x: x + 5, y: y - 6, width: 5, height: 12, rx: 1.5, fill: lejos ? '#e8a59f' : COLOR.disco }, g);
       }
+    } else if (acc.tipo === 'cable') {
+      // Cable de polea desde la mano hasta el punto de anclaje
+      const [x, y] = sitio(acc.en);
+      nodo('line', { x1: x, y1: y, x2: acc.a[0], y2: acc.a[1], stroke: COLOR.barra, 'stroke-width': 1.4 }, g);
+      nodo('circle', { cx: acc.a[0], cy: acc.a[1], r: 4.5, fill: COLOR.mueble, stroke: COLOR.barra, 'stroke-width': 1.5 }, g);
+    } else if (acc.tipo === 'agarre') {
+      const [x, y] = sitio(acc.en);
+      nodo('line', { x1: x - 9, y1: y, x2: x + 9, y2: y, stroke: COLOR.barra, 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    } else if (acc.tipo === 'rodillo') {
+      const [x, y] = sitio(acc.en || 'tob1');
+      nodo('circle', { cx: x + (acc.dx || 0), cy: y + (acc.dy || 0), r: 6, fill: COLOR.mueble2, stroke: COLOR.barra, 'stroke-width': 1.5 }, g);
+    } else if (acc.tipo === 'plataforma') {
+      const [x, y] = sitio(acc.en || 'tob1');
+      const a = ((acc.ang || 0) * Math.PI) / 180;
+      const dx = Math.cos(a) * 20;
+      const dy = -Math.sin(a) * 20;
+      nodo('line', { x1: x - dx + 4, y1: y - dy - 4, x2: x + dx + 4, y2: y + dy - 4, stroke: COLOR.mueble2, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+    } else if (acc.tipo === 'rueda') {
+      const [x, y] = sitio(acc.en);
+      nodo('circle', { cx: x, cy: y + 2, r: 8, fill: COLOR.disco, stroke: '#8a0100', 'stroke-width': 2 }, g);
+      nodo('circle', { cx: x, cy: y + 2, r: 2.4, fill: COLOR.barra }, g);
     } else if (acc.tipo === 'pesa_rusa') {
       const [x, y] = sitio(acc.en);
       nodo('path', { d: `M${x - 5} ${y + 3} Q${x} ${y - 7} ${x + 5} ${y + 3}`, fill: 'none', stroke: COLOR.barra, 'stroke-width': 3 }, g);
@@ -132,6 +160,14 @@
       nodo('rect', { x: m.x + m.w - 11, y: m.y + 7, width: 5, height: SUELO - m.y - 7, fill: COLOR.mueble }, g);
     } else if (m.tipo === 'cajon') {
       nodo('rect', { x: m.x, y: m.y, width: m.w, height: SUELO - m.y, rx: 3, fill: COLOR.mueble, stroke: COLOR.mueble2, 'stroke-width': 2 }, g);
+    } else if (m.tipo === 'paralelas') {
+      nodo('line', { x1: m.x1, y1: m.y, x2: m.x2, y2: m.y, stroke: COLOR.barra, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      nodo('line', { x1: m.x1 + 6, y1: m.y, x2: m.x1 + 6, y2: SUELO, stroke: COLOR.mueble, 'stroke-width': 4 }, g);
+      nodo('line', { x1: m.x2 - 6, y1: m.y, x2: m.x2 - 6, y2: SUELO, stroke: COLOR.mueble, 'stroke-width': 4 }, g);
+    } else if (m.tipo === 'poligono') {
+      nodo('path', { d: linea(m.puntos) + 'Z', fill: m.color || COLOR.mueble, stroke: COLOR.mueble2, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+    } else if (m.tipo === 'linea') {
+      nodo('path', { d: linea(m.puntos), stroke: m.color || COLOR.mueble2, 'stroke-width': m.ancho || 6, 'stroke-linecap': 'round', fill: 'none' }, g);
     } else if (m.tipo === 'barra_fija') {
       nodo('line', { x1: m.x1, y1: m.y, x2: m.x2, y2: m.y, stroke: COLOR.barra, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
       nodo('line', { x1: m.x1, y1: m.y, x2: m.x1, y2: SUELO, stroke: COLOR.mueble, 'stroke-width': 4 }, g);
@@ -146,19 +182,29 @@
     const g = nodo('g', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, svg);
     const trazo = (pts, color, ancho) => nodo('path', { d: linea(pts), stroke: color, 'stroke-width': ancho }, g);
 
-    // Lado lejano
-    trazo([esq.cadera, esq.p2.rodilla, esq.p2.tobillo, esq.p2.punta], COLOR.lejos, 7);
-    trazo([esq.hombro, esq.b2.codo, esq.b2.mano], COLOR.lejos, 6);
+    // Lado lejano (en vista de frente, los dos lados se ven igual)
+    const lejos = def.frente ? COLOR.cerca : COLOR.lejos;
+    trazo([esq.p2.raiz, esq.p2.rodilla, esq.p2.tobillo, esq.p2.punta], lejos, def.frente ? 8 : 7);
+    trazo([esq.b2.raiz, esq.b2.codo, esq.b2.mano], lejos, def.frente ? 7 : 6);
+    if (def.frente) nodo('circle', { cx: esq.b2.mano[0], cy: esq.b2.mano[1], r: 3.6, fill: COLOR.cerca }, g);
     (def.muebles || []).forEach((m) => dibujarMueble(g, m));
     (def.accesorios || []).forEach((a) => dibujarAccesorio(g, a, esq));
     // Tronco y cabeza
     trazo([esq.cadera, esq.hombro], COLOR.cerca, 11);
+    if (def.frente) {
+      // Hombros y cadera vistos de frente
+      trazo([esq.b2.raiz, esq.b1.raiz], COLOR.cerca, 9);
+      trazo([esq.p2.raiz, esq.p1.raiz], COLOR.cerca, 9);
+    }
     trazo([esq.hombro, esq.cuello], COLOR.cerca, 6);
     nodo('circle', { cx: esq.cabeza[0], cy: esq.cabeza[1], r: L.cabeza, fill: COLOR.cerca }, g);
-    nodo('circle', { cx: esq.ojo[0], cy: esq.ojo[1], r: 1.3, fill: '#fff' }, g);
+    if (def.frente) {
+      nodo('circle', { cx: esq.cabeza[0] - 3, cy: esq.cabeza[1] - 1, r: 1.3, fill: '#fff' }, g);
+      nodo('circle', { cx: esq.cabeza[0] + 3, cy: esq.cabeza[1] - 1, r: 1.3, fill: '#fff' }, g);
+    } else nodo('circle', { cx: esq.ojo[0], cy: esq.ojo[1], r: 1.3, fill: '#fff' }, g);
     // Lado cercano
-    trazo([esq.cadera, esq.p1.rodilla, esq.p1.tobillo, esq.p1.punta], COLOR.cerca, 8);
-    trazo([esq.hombro, esq.b1.codo, esq.b1.mano], COLOR.cerca, 7);
+    trazo([esq.p1.raiz, esq.p1.rodilla, esq.p1.tobillo, esq.p1.punta], COLOR.cerca, 8);
+    trazo([esq.b1.raiz, esq.b1.codo, esq.b1.mano], COLOR.cerca, 7);
     nodo('circle', { cx: esq.b1.mano[0], cy: esq.b1.mano[1], r: 3.6, fill: COLOR.cerca }, g);
     (def.flechas || []).forEach((f) => {
       nodo('path', { d: f, stroke: '#c90100', 'stroke-width': 2.2, 'stroke-dasharray': '4 3', fill: 'none', 'marker-end': 'url(#flecha)' }, g);
@@ -550,6 +596,177 @@
   ];
   CATALOGO.forEach((e) => (e.porDefecto = true));
 
+  /* ---------- Animaciones adicionales por patrón de movimiento (para el catálogo ampliado) ---------- */
+  const BANCO_PLANO = { tipo: 'banco', x: 36, y: 114, w: 96 };
+  const TUMBADO = { cadera: [118, 108], t: 180, c: 180, tob1: [150, 147], tob2: [146, 147], dr1: 1, dr2: 1 };
+  const FRENTE = { cadera: [98, 81], t: 90, c: 90, hs: 10, hc: 5, tob1: [108, 147], tob2: [88, 147], dr1: -1, dr2: 1, f1: 0, f2: 180 };
+  const SENTADO = { cadera: [90, 112], t: 98, tob1: [126, 146], tob2: [122, 146] };
+  const PATRONES = {
+    aperturas: {
+      frente: true,
+      muebles: [{ tipo: 'linea', puntos: [[22, -24], [22, 150]], ancho: 4 }, { tipo: 'linea', puntos: [[174, -24], [174, 150]], ancho: 4 }],
+      poses: [
+        con(FRENTE, { mano1: [146, 38], mano2: [50, 38], db1: 1, db2: -1 }),
+        con(FRENTE, { mano1: [104, 74], mano2: [92, 74], db1: 1, db2: -1 }),
+      ],
+      accesorios: [{ tipo: 'cable', en: 'mano1', a: [174, -16] }, { tipo: 'cable', en: 'mano2', a: [22, -16] }],
+    },
+    fondos: {
+      muebles: [{ tipo: 'paralelas', x1: 70, x2: 136, y: 80 }],
+      poses: [
+        { cadera: [98, 78], t: 88, c: 88, tob1: [86, 128], tob2: [84, 127], dr1: -1, dr2: -1, f1: 300, f2: 300, mano1: [102, 80], mano2: [100, 80] },
+        { cadera: [96, 102], t: 78, c: 84, tob1: [84, 138], tob2: [82, 137], dr1: -1, dr2: -1, f1: 300, f2: 300, mano1: [102, 80], mano2: [100, 80] },
+      ],
+    },
+    jalon: {
+      muebles: [{ tipo: 'banco', x: 60, y: 116, w: 50 }, { tipo: 'linea', puntos: [[150, -26], [150, 150]], ancho: 4 }],
+      poses: [
+        con(SENTADO, { t: 100, mano1: [90, 18], mano2: [88, 18] }),
+        con(SENTADO, { t: 104, mano1: [96, 66], mano2: [94, 66] }),
+      ],
+      accesorios: [{ tipo: 'cable', en: 'mano1', a: [92, -26] }, { tipo: 'agarre', en: 'mano1' }],
+    },
+    remo_polea: {
+      muebles: [{ tipo: 'banco', x: 40, y: 124, w: 56 }, { tipo: 'linea', puntos: [[132, 116], [132, 146]], ancho: 6 }],
+      poses: [
+        { cadera: [72, 122], t: 80, tob1: [128, 132], tob2: [126, 133], f1: 80, f2: 80, mano1: [120, 96], mano2: [118, 96] },
+        { cadera: [70, 122], t: 96, tob1: [128, 132], tob2: [126, 133], f1: 80, f2: 80, mano1: [84, 100], mano2: [82, 100] },
+      ],
+      accesorios: [{ tipo: 'cable', en: 'mano1', a: [180, 104] }, { tipo: 'agarre', en: 'mano1' }],
+    },
+    pullover: {
+      poses: [
+        con(DE_PIE, { cadera: [90, 84], t: 72, tob1: [104, 147], tob2: [100, 147], mano1: [140, 8], mano2: [138, 9] }),
+        con(DE_PIE, { cadera: [90, 84], t: 72, tob1: [104, 147], tob2: [100, 147], mano1: [110, 88], mano2: [108, 88] }),
+      ],
+      accesorios: [{ tipo: 'cable', en: 'mano1', a: [184, -24] }, { tipo: 'agarre', en: 'mano1' }],
+    },
+    encogimientos: {
+      frente: true,
+      poses: [con(FRENTE, { b1: 275, a1: 272, b2: 265, a2: 268 }), con(FRENTE, { eh: 7, b1: 275, a1: 272, b2: 265, a2: 268 })],
+      accesorios: [{ tipo: 'mancuerna', ambas: true }],
+    },
+    pajaros: {
+      frente: true,
+      poses: [
+        con(FRENTE, { b1: 272, a1: 268, b2: 268, a2: 272, c: 90 }),
+        con(FRENTE, { b1: 10, a1: 0, b2: 170, a2: 180 }),
+      ],
+      accesorios: [{ tipo: 'mancuerna', ambas: true }],
+      nota: 'Vista de frente: imagina el tronco inclinado hacia delante y los brazos abriéndose hacia atrás.',
+    },
+    elevacion_lateral: {
+      frente: true,
+      poses: [con(FRENTE, { b1: 274, a1: 272, b2: 266, a2: 268 }), con(FRENTE, { b1: 6, a1: 2, b2: 174, a2: 178 })],
+      accesorios: [{ tipo: 'mancuerna', ambas: true }],
+    },
+    remo_menton: {
+      poses: [
+        con(DE_PIE, { mano1: [104, 106], mano2: [103, 106] }),
+        con(DE_PIE, { mano1: [106, 44], mano2: [105, 44], db1: -1, db2: -1 }),
+      ],
+      accesorios: [{ tipo: 'barra', en: 'mano1' }],
+    },
+    elevacion_frontal: {
+      poses: [con(DE_PIE, { b1: 274, a1: 274, b2: 276, a2: 276 }), con(DE_PIE, { b1: 4, a1: 2, b2: 6, a2: 4 })],
+      accesorios: [{ tipo: 'barra', en: 'mano1', r: 11 }],
+    },
+    triceps_polea: {
+      poses: [
+        con(DE_PIE, { t: 84, b1: 262, a1: 40, b2: 264, a2: 42 }),
+        con(DE_PIE, { t: 84, b1: 262, a1: 272, b2: 264, a2: 274 }),
+      ],
+      accesorios: [{ tipo: 'cable', en: 'mano1', a: [134, -26] }, { tipo: 'agarre', en: 'mano1' }],
+    },
+    triceps_trasnuca: {
+      poses: [
+        con(DE_PIE, { b1: 100, a1: 250, b2: 98, a2: 252 }),
+        con(DE_PIE, { b1: 100, a1: 96, b2: 98, a2: 94 }),
+      ],
+      accesorios: [{ tipo: 'mancuerna', en: 'mano1' }],
+    },
+    press_frances: {
+      muebles: [BANCO_PLANO],
+      poses: [con(TUMBADO, { b1: 100, a1: 196, b2: 102, a2: 198 }), con(TUMBADO, { b1: 98, a1: 94, b2: 100, a2: 96 })],
+      accesorios: [{ tipo: 'barra', en: 'mano1', r: 9 }],
+    },
+    rueda_abdominal: {
+      poses: [
+        { cadera: [92, 114], t: 35, c: 30, tob1: [48, 146], tob2: [48, 146], dr1: -1, dr2: -1, f1: 180, f2: 180, mano1: [130, 140], mano2: [128, 140] },
+        { cadera: [106, 124], t: 10, c: 12, tob1: [48, 146], tob2: [48, 146], dr1: -1, dr2: -1, f1: 180, f2: 180, mano1: [186, 140], mano2: [184, 140] },
+      ],
+      accesorios: [{ tipo: 'rueda', en: 'mano1' }],
+    },
+    elevacion_piernas: {
+      muebles: [{ tipo: 'barra_fija', x1: 60, x2: 150, y: -16 }],
+      poses: [
+        { cadera: [98, 82], t: 90, c: 88, tob1: [99, 148], tob2: [97, 148], f1: 300, f2: 300, mano1: [102, -16], mano2: [100, -16] },
+        { cadera: [96, 84], t: 98, c: 92, tob1: [162, 76], tob2: [160, 78], f1: 60, f2: 60, mano1: [102, -16], mano2: [100, -16] },
+      ],
+    },
+    patada_gluteo: {
+      poses: [
+        { cadera: [100, 106], t: 0, c: 340, tob1: [68, 146], tob2: [70, 146], dr1: -1, dr2: -1, f1: 180, f2: 180, mano1: [146, 147], mano2: [144, 147] },
+        { cadera: [100, 106], t: 2, c: 340, tob1: [36, 84], tob2: [70, 146], dr1: -1, dr2: -1, f1: 160, f2: 180, mano1: [146, 147], mano2: [144, 147] },
+      ],
+    },
+    hiperextension: {
+      muebles: [{ tipo: 'poligono', puntos: [[64, 118], [96, 92], [104, 100], [72, 126]] }, { tipo: 'linea', puntos: [[80, 118], [80, 150]], ancho: 5 }, { tipo: 'linea', puntos: [[36, 146], [46, 134]], ancho: 7 }],
+      poses: [
+        { cadera: [88, 100], t: -62, c: -50, tob1: [42, 138], tob2: [42, 138], dr1: -1, dr2: -1, f1: 300, f2: 300, mano1: [102, 128], mano2: [100, 128] },
+        { cadera: [88, 100], t: 40, c: 40, tob1: [42, 138], tob2: [42, 138], dr1: -1, dr2: -1, f1: 300, f2: 300, mano1: [114, 76], mano2: [112, 76] },
+      ],
+    },
+    prensa: {
+      muebles: [{ tipo: 'poligono', puntos: [[20, 84], [32, 72], [78, 122], [64, 132]] }, { tipo: 'linea', puntos: [[64, 132], [64, 150]], ancho: 5 }],
+      poses: [
+        { cadera: [66, 120], t: 134, c: 120, tob1: [104, 92], tob2: [102, 94], dr1: 1, dr2: 1, f1: 45, f2: 45, mano1: [74, 126], mano2: [72, 126] },
+        { cadera: [66, 120], t: 134, c: 120, tob1: [116, 72], tob2: [114, 74], dr1: 1, dr2: 1, f1: 45, f2: 45, mano1: [74, 126], mano2: [72, 126] },
+      ],
+      accesorios: [{ tipo: 'plataforma', en: 'tob1', ang: -45 }],
+    },
+    extension_cuadriceps: {
+      muebles: [{ tipo: 'banco', x: 46, y: 110, w: 72 }, { tipo: 'linea', puntos: [[50, 110], [44, 52]], ancho: 7 }],
+      poses: [
+        { cadera: [76, 104], t: 98, tob1: [114, 138], tob2: [112, 138], f1: 0, f2: 0, mano1: [84, 112], mano2: [82, 112] },
+        { cadera: [76, 104], t: 98, tob1: [142, 96], tob2: [140, 96], f1: 70, f2: 70, mano1: [84, 112], mano2: [82, 112] },
+      ],
+      accesorios: [{ tipo: 'rodillo', en: 'tob1', dx: 4, dy: -2 }],
+    },
+    abduccion: {
+      frente: true,
+      poses: [
+        con(FRENTE, { b1: 274, a1: 272, b2: 266, a2: 268, mano1: [116, 84], mano2: [80, 84], db1: 1, db2: -1 }),
+        con(FRENTE, { tob1: [140, 134], f1: 330, b1: 274, a1: 272, b2: 266, a2: 268, mano1: [116, 84], mano2: [80, 84], db1: 1, db2: -1 }),
+      ],
+    },
+    aductor: {
+      frente: true,
+      poses: [
+        con(FRENTE, { tob1: [138, 136], f1: 330, mano1: [116, 84], mano2: [80, 84], db1: 1, db2: -1 }),
+        con(FRENTE, { tob1: [104, 147], mano1: [116, 84], mano2: [80, 84], db1: 1, db2: -1 }),
+      ],
+      accesorios: [{ tipo: 'cable', en: 'tob1', a: [186, 140] }],
+    },
+    antirrotacion: {
+      poses: [
+        con(DE_PIE, { tob1: [106, 147], tob2: [92, 147], mano1: [112, 60], mano2: [111, 61] }),
+        con(DE_PIE, { tob1: [106, 147], tob2: [92, 147], mano1: [146, 58], mano2: [145, 59] }),
+      ],
+      accesorios: [{ tipo: 'agarre', en: 'mano1' }],
+      nota: 'La polea tira desde un lado: el reto es que el tronco no gire.',
+    },
+    curl_femoral: {
+      muebles: [{ tipo: 'banco', x: 46, y: 116, w: 120 }],
+      poses: [
+        { cadera: [104, 109], t: 2, c: 10, tob1: [38, 110], tob2: [38, 112], dr1: 1, dr2: 1, f1: 180, f2: 180, mano1: [152, 120], mano2: [150, 120] },
+        { cadera: [104, 109], t: 2, c: 10, tob1: [74, 76], tob2: [38, 112], dr1: 1, dr2: 1, f1: 110, f2: 180, mano1: [152, 120], mano2: [150, 120] },
+      ],
+      accesorios: [{ tipo: 'rodillo', en: 'tob1', dx: 0, dy: -6 }],
+    },
+  };
+
+
   /* ---------- Componente animado ---------- */
   const reducido = () => global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const suave = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
@@ -584,6 +801,13 @@
   let bucle = null;
   function tic(ahora) {
     activos.forEach((a) => {
+      // Libera las animaciones cuyo dibujo ya no está en la página
+      if (a.svg.isConnected) a.conectado = true;
+      else if (a.conectado || ahora - a.inicio > 5000) {
+        activos.delete(a);
+        if (visor) visor.unobserve(a.svg);
+        return;
+      }
       if (!a.visible || a.pausado) return;
       pintar(a.svg, a.def, posturaEn(a.def, ahora - a.inicio));
     });
@@ -641,18 +865,9 @@
         rotulo();
         fig.append(btn);
       }
-      // Libera la animación cuando el elemento sale del documento
-      const limpiar = new MutationObserver(() => {
-        if (!fig.isConnected) {
-          activos.delete(anim);
-          if (visor) visor.unobserve(svg);
-          limpiar.disconnect();
-        }
-      });
-      requestAnimationFrame(() => fig.isConnected && limpiar.observe(document.body, { childList: true, subtree: true }));
     }
     return fig;
   }
 
-  global.Figuras = { CATALOGO, ilustracion, posturaEn, pintar, esqueleto };
+  global.Figuras = { CATALOGO, PATRONES, ilustracion, posturaEn, pintar, esqueleto };
 })(window);

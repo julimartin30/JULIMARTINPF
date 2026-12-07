@@ -1,5 +1,5 @@
 /* Permite abrir la app sin cobertura (tras haberla abierto una vez con conexión). */
-const CACHE = 'trackme-v4';
+const CACHE = 'trackme-v5';
 const BASE = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const BASE = [
   'js/util.js',
   'js/github.js',
   'js/figuras.js',
+  'js/catalogo-guia.js',
   'js/graficas.js',
   'js/rueda.js',
   'js/intro.js',
