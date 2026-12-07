@@ -102,6 +102,8 @@ final class Dibujo {
         int semanas = (int) Math.ceil((desplaza + diasDelMes(anio, mes)) / 7.0);
         float filaH = (alto - top - m) / semanas;
         float hueco = 2 * d;
+        // Letras y sesiones crecen con el tamaño de cada día (widget alto = celdas altas)
+        float k = Math.max(1f, Math.min(1.45f, Math.min(filaH / (46 * d), colW / (40 * d))));
 
         for (int w = 0; w < semanas; w++) {
             for (int i = 0; i < 7; i++) {
@@ -120,20 +122,33 @@ final class Dibujo {
                 }
                 // Número del día
                 p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                p.setTextSize(10.5f * d);
+                p.setTextSize(10.5f * d * k);
                 p.setColor(fecha.equals(hoy) ? ROJO : delMes ? TINTA : PENDIENTE);
-                c.drawText(String.valueOf(cal.get(Calendar.DAY_OF_MONTH)), celda.left + 3.5f * d, celda.top + 11 * d, p);
+                c.drawText(String.valueOf(cal.get(Calendar.DAY_OF_MONTH)), celda.left + 3.5f * d, celda.top + 11 * d * k, p);
 
-                // Sesiones del día: barra de color + título recortado
+                // Sesiones del día: barra de color + título (en varias líneas si el día es alto)
                 JSONArray ses = resumen.optJSONArray(fecha);
                 if (ses != null && ses.length() > 0) {
-                    float y = celda.top + 14 * d;
-                    float chipH = 10.5f * d;
-                    int caben = Math.max(1, (int) ((celda.bottom - y - 2 * d) / (chipH + 1.5f * d)));
-                    for (int k = 0; k < ses.length() && k < caben; k++) {
-                        JSONObject s = ses.optJSONObject(k);
+                    float y = celda.top + 14 * d * k;
+                    p.setTypeface(Typeface.DEFAULT);
+                    p.setTextSize(7.8f * d);
+                    float lineaH = 9.2f * d;
+                    int maxLineas = filaH >= 80 * d ? 3 : filaH >= 56 * d ? 2 : 1;
+                    float anchoTexto = celda.width() - 4 * d - 6 * d;
+                    for (int k2 = 0; k2 < ses.length(); k2++) {
+                        JSONObject s = ses.optJSONObject(k2);
                         if (s == null) continue;
-                        boolean ultimo = k == caben - 1 && ses.length() > caben;
+                        java.util.List<String> lineas = partir(p, s.optString("t"), anchoTexto, maxLineas);
+                        float chipH = lineas.size() * lineaH + 3 * d;
+                        int quedan = ses.length() - k2;
+                        // Si no cabe esta sesión (o no cabría el aviso de las siguientes), se resume en «+n»
+                        if (y + chipH > celda.bottom - 2 * d || (quedan > 1 && y + chipH + lineaH + 3 * d > celda.bottom - 2 * d && lineas.size() == 1 && k2 > 0)) {
+                            if (y + lineaH + 3 * d <= celda.bottom - 1 * d) {
+                                p.setColor(SUAVE);
+                                c.drawText("+" + quedan + " más", celda.left + 4 * d, y + lineaH, p);
+                            }
+                            break;
+                        }
                         int color = colorEstado(s.optString("e"), s.optInt("p"));
                         RectF chip = new RectF(celda.left + 2 * d, y, celda.right - 2 * d, y + chipH);
                         p.setColor(FONDO);
@@ -141,10 +156,7 @@ final class Dibujo {
                         p.setColor(color);
                         c.drawRoundRect(new RectF(chip.left, chip.top, chip.left + 3 * d, chip.bottom), 1.5f * d, 1.5f * d, p);
                         p.setColor(TINTA);
-                        p.setTypeface(Typeface.DEFAULT);
-                        p.setTextSize(7.6f * d);
-                        String t = ultimo ? "+" + (ses.length() - k) + " más" : s.optString("t");
-                        c.drawText(recortar(p, t, chip.width() - 6 * d), chip.left + 4.5f * d, chip.bottom - 3 * d, p);
+                        for (int l = 0; l < lineas.size(); l++) c.drawText(lineas.get(l), chip.left + 4.5f * d, chip.top + 1.5f * d + lineaH * (l + 1) - 2 * d, p);
                         y += chipH + 1.5f * d;
                     }
                 }
@@ -163,6 +175,25 @@ final class Dibujo {
 
     private static void textoCentrado(Canvas c, Paint p, String t, float x, float y) {
         c.drawText(t, x - p.measureText(t) / 2, y, p);
+    }
+
+    /** Parte el texto en líneas que quepan en «max»; la última se recorta con «…» si hace falta. */
+    static java.util.List<String> partir(Paint p, String t, float max, int maxLineas) {
+        java.util.List<String> res = new java.util.ArrayList<>();
+        String resto = t.trim();
+        while (!resto.isEmpty() && res.size() < maxLineas) {
+            if (res.size() == maxLineas - 1 || p.measureText(resto) <= max) {
+                res.add(recortar(p, resto, max));
+                break;
+            }
+            int n = p.breakText(resto, true, max, null);
+            int corte = resto.lastIndexOf(' ', n);
+            if (corte <= 0) corte = Math.max(1, n);
+            res.add(resto.substring(0, corte).trim());
+            resto = resto.substring(corte).trim();
+        }
+        if (res.isEmpty()) res.add("");
+        return res;
     }
 
     static String recortar(Paint p, String t, float max) {

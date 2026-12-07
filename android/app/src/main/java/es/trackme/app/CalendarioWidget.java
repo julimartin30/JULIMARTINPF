@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.widget.RemoteViews;
@@ -55,6 +56,23 @@ public class CalendarioWidget extends AppWidgetProvider {
         }).start();
     }
 
+    /**
+     * Tamaño real del widget en dp. Android da un mínimo y un máximo: en vertical el widget mide
+     * «ancho mínimo × alto máximo» y en horizontal «ancho máximo × alto mínimo».
+     */
+    static int[] tamano(Context ctx, Bundle o) {
+        int minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+        int minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        int maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        boolean vertical = ctx.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
+        int w = vertical ? (minW > 0 ? minW : maxW) : (maxW > 0 ? maxW : minW);
+        int h = vertical ? (maxH > 0 ? maxH : minH) : (minH > 0 ? minH : maxH);
+        if (w <= 0) w = 300;
+        if (h <= 0) h = 320;
+        return new int[] { Math.max(160, w), Math.max(150, h) };
+    }
+
     static void pintar(Context ctx, AppWidgetManager mgr, int[] ids) {
         JSONObject resumen = null;
         try {
@@ -65,11 +83,11 @@ public class CalendarioWidget extends AppWidgetProvider {
         float d = ctx.getResources().getDisplayMetrics().density;
         Calendar hoy = Calendar.getInstance();
         for (int id : ids) {
-            Bundle o = mgr.getAppWidgetOptions(id);
-            int anchoDp = Math.max(180, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300));
-            int altoDp = Math.max(160, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280));
+            int[] tam = tamano(ctx, mgr.getAppWidgetOptions(id));
+            int anchoDp = tam[0];
+            int altoDp = tam[1];
             // Se limita el tamaño de la imagen para no pasarse de la memoria que admite un widget
-            float escala = Math.min(d, 900f / anchoDp);
+            float escala = Math.min(d, Math.min(1000f / anchoDp, 1800f / altoDp));
             Bitmap bmp = Dibujo.mes((int) (anchoDp * escala), (int) (altoDp * escala), escala, resumen, hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), Calendario.hoy());
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_calendario);
             v.setImageViewBitmap(R.id.imagen, bmp);
