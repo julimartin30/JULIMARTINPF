@@ -635,3 +635,11 @@ body.en-acceso main { padding-top: 0; }
 .plazo-corto .lista-objetivos li::before { background: var(--acento); }
 .plazo-medio .lista-objetivos li::before { background: var(--tinta); }
 .plazo-largo .lista-objetivos li::before { background: #8a867e; }
+
+/* Semana del entrenador */
+.btn-dia { margin-top: auto; align-self: stretch; }
+.tarjeta-dia.libre .btn-dia { background: transparent; }
+.sesion-dia .mini-lista li { margin-bottom: 3px; }
+.sesion-dia { min-width: 0; overflow: hidden; }
+.sesion-dia .chip { white-space: normal; max-width: 100%; }
+.sesion-dia .medidor { min-width: 0; }

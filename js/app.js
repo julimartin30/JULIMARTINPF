@@ -379,7 +379,7 @@
           if (sub === 'sesion' && x) return await vistaRevision(id, x);
           if (sub === 'disenar') return await vistaEditor(id, 'plantilla', x || 'nueva');
           if (sub === 'evolucion') return ir(`#/atleta/${id}/perfil` + (x ? '/' + x : ''));
-          if (['perfil', 'plan', 'sesiones', 'alimentacion', 'pasos'].includes(sub)) return await vistaFicha(id, sub, x);
+          if (['perfil', 'plan', 'semana', 'sesiones', 'alimentacion', 'pasos'].includes(sub)) return await vistaFicha(id, sub, x);
           return ir(`#/atleta/${id}/perfil`);
         }
         if (vista === 'ejercicios') return vistaEjercicios();
@@ -601,6 +601,7 @@
           [`#/atleta/${id}/perfil`, 'Perfil', 'perfil'],
           [`#/atleta/${id}/sesiones`, 'Sesiones', 'sesiones'],
           [`#/atleta/${id}/plan`, 'Planificación', 'plan'],
+          [`#/atleta/${id}/semana`, 'Semana', 'semana'],
           [`#/atleta/${id}/alimentacion`, 'Alimentación', 'alimentacion'],
           [`#/atleta/${id}/pasos`, 'Pasos', 'pasos'],
         ],
@@ -623,6 +624,7 @@
       });
     else if (pestana === 'sesiones') pintarSesionesDisenadas(contenido, a, d);
     else if (pestana === 'plan') pintarPlanificacion(contenido, a, d, arg);
+    else if (pestana === 'semana') pintarSemanaEntrenador(contenido, a, d, arg);
     else if (pestana === 'alimentacion' || pestana === 'pasos') {
       const op = {
         puedePautar: true,
@@ -859,6 +861,67 @@
       }),
       d.plantillas.length ? el('p.ayuda-blanca', 'Pulsa el número de un día para añadir sesiones diseñadas. Pulsa una sesión para ver lo que ha registrado el atleta.') : el('div.nota.nota-alerta', 'Primero diseña alguna sesión en la pestaña «Sesiones».')
     );
+  }
+
+  /* --- Pestaña Semana: la semana del atleta en horizontal, un día por tarjeta --- */
+  function pintarSemanaEntrenador(contenido, a, d, arg) {
+    const h = Datos.hoy();
+    const lun = Datos.lunes(/^\d{4}-\d{2}-\d{2}$/.test(arg || '') ? arg : h);
+    const dom = Datos.sumarDias(lun, 6);
+    const ses = (d.sesiones || []).filter((s) => s.fecha >= lun && s.fecha <= dom);
+    const hechas = ses.filter((s) => d.registros[s.id] && d.registros[s.id].completada).length;
+    const vencidas = ses.filter((s) => s.fecha < h || Datos.cumplimientoSesion(s, d.registros[s.id]).hechas);
+    const pctSemana = vencidas.length ? Math.round(vencidas.reduce((t, s) => t + (Datos.cumplimientoSesion(s, d.registros[s.id]).pct || 0), 0) / vencidas.length) : null;
+    const series = ses.reduce((t, s) => t + s.items.filter((it) => it.tipo !== 'km').reduce((u, it) => u + it.series.length, 0), 0);
+    const kmPaut = ses.reduce((t, s) => t + s.items.filter((it) => it.tipo === 'km').reduce((u, it) => u + it.series.reduce((v, x) => v + (Datos.num(x.km) || 0), 0), 0), 0);
+    const [, m1, d1] = lun.split('-');
+    const [, m2, d2] = dom.split('-');
+    const titulo = m1 === m2 ? `${+d1}–${+d2} de ${MESES[+m1 - 1]}` : `${+d1} ${MESES[+m1 - 1].slice(0, 3)} – ${+d2} ${MESES[+m2 - 1].slice(0, 3)}`;
+    const base = `#/atleta/${a.id}/semana/`;
+    const tarjetas = Array.from({ length: 7 }, (_, i) => {
+      const f = Datos.sumarDias(lun, i);
+      const delDia = ses.filter((s) => s.fecha === f);
+      const nombre = DIAS[(i + 1) % 7];
+      return el(
+        'section.tarjeta-dia' + (f === h ? '.hoy' : '') + (delDia.length ? '' : '.libre'),
+        { 'aria-label': `${nombre} ${fechaCorta(f)}`, id: f === h ? 'dia-hoy' : null },
+        el('div.tarjeta-dia-cab', el('span.dia-nombre', nombre.replace(/^./, (c) => c.toUpperCase())), f === h && el('span.chip.chip-hoy', 'Hoy'), el('span.dia-fecha', +f.slice(8), el('small.dia-mes', ' ' + MESES[+f.slice(5, 7) - 1].slice(0, 3)))),
+        ...delDia.map((s) => {
+          const reg = d.registros[s.id];
+          const cs = Datos.cumplimientoSesion(s, reg);
+          return el(
+            'a.sesion-dia',
+            { href: `#/atleta/${a.id}/sesion/${s.id}` },
+            el('b', s.titulo || 'Sesión'),
+            chipEstado(cs),
+            cs.pct != null && cs.estado !== 'pendiente' && cs.estado !== 'hoy' ? barra(cs.pct) : null,
+            reg && reg.readiness != null && el('span.meta', `Readiness ${reg.readiness}/5`),
+            el('ul.mini-lista', s.items.map((it) => el('li', defItem(it).nombre, el('small', textoObjetivo(it)))))
+          );
+        }),
+        delDia.length ? '' : el('p.descanso', 'Descanso'),
+        el('button.btn.btn-peq.btn-dia', { type: 'button', onclick: () => dialogoDia(a, f) }, '+ Añadir sesión')
+      );
+    });
+    const fila = el('div.microciclo', tarjetas);
+    contenido.replaceChildren(
+      el(
+        'div.cal-nav',
+        el('a.btn.btn-peq.btn-claro', { href: base + Datos.sumarDias(lun, -7), 'aria-label': 'Semana anterior' }, '‹'),
+        el('h2.cal-titulo', titulo),
+        el('a.btn.btn-peq.btn-claro', { href: base + Datos.sumarDias(lun, 7), 'aria-label': 'Semana siguiente' }, '›'),
+        lun !== Datos.lunes(h) && el('a.btn.btn-peq.btn-claro', { href: `#/atleta/${a.id}/semana` }, 'Esta semana')
+      ),
+      el(
+        'p.ayuda-blanca',
+        ses.length
+          ? [`${ses.length} sesiones · ${hechas} terminadas`, series ? ` · ${series} series` : '', kmPaut ? ` · ${Graficas.fmt(kmPaut, 1)} km` : '', pctSemana != null ? ` · cumplimiento ${pctSemana}%` : ''].join('')
+          : 'Sin sesiones esta semana. Añádelas desde cada día.'
+      ),
+      fila
+    );
+    const hoyEl = $('#dia-hoy', fila);
+    if (hoyEl) requestAnimationFrame(() => (fila.scrollLeft = Math.max(0, hoyEl.offsetLeft - fila.offsetLeft - 8)));
   }
 
   async function dialogoDia(a, fecha) {
