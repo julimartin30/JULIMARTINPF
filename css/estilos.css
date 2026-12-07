@@ -615,3 +615,15 @@ body.en-acceso main { padding-top: 0; }
 .intro-estatica .intro-lema { position: static; opacity: 1; font-size: clamp(1.5rem, 7vw, 2.6rem); }
 .intro-estatica .intro-desliza, .intro-estatica .intro-saltar { display: none; }
 .intro-estatica .intro-calle { animation: none; stroke-dashoffset: 0; }
+
+/* Editor: filas por bloque de series iguales */
+.serie-ed.serie-bloque { grid-template-columns: 70px 170px 90px 64px 40px; }
+.serie-ed.serie-bloque-km { grid-template-columns: 70px 90px 200px 40px; }
+.serie-ed .n-series { font-weight: 900; border-color: var(--tinta); background: var(--gris); }
+.pie-series { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
+.total-series { font-size: 0.86rem; font-weight: 700; color: var(--tinta-suave); }
+@media (max-width: 560px) {
+  .serie-ed.serie-bloque { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.8fr) 34px; gap: 5px; }
+  .serie-ed.serie-bloque-km { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.6fr) 34px; gap: 5px; }
+  .serie-ed.serie-bloque.cab span, .serie-ed.serie-bloque-km.cab span { font-size: 0.62rem; }
+}

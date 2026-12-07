@@ -59,9 +59,16 @@
       return series.length === 1 ? textoSerie(it, series[0]) : `${Graficas.fmt(total, 2)} km en ${series.length} tramos (${series.map((x) => x.zona || '—').join(', ')})`;
     }
     const unidad = it.tipo === 'seg' ? ' s' : '';
-    const iguales = series.every((x) => x.reps === series[0].reps && x.repsMax === series[0].repsMax && x.kg === series[0].kg && x.rir === series[0].rir);
     const uno = (x) => `${textoReps(x)}${unidad}${hay(x.kg) ? ' · ' + x.kg + ' kg' : ''}${hay(x.rir) ? ' · RIR ' + x.rir : ''}`;
-    return iguales ? `${series.length} × ${uno(series[0])}` : series.map(uno).join(' / ');
+    // Series seguidas iguales se resumen juntas: «3 × 8–10 · 80 kg · RIR 2 + 2 × 5–6 · 90 kg · RIR 1»
+    const grupos = [];
+    series.forEach((x) => {
+      const t = uno(x);
+      const ult = grupos[grupos.length - 1];
+      if (ult && ult.t === t) ult.n++;
+      else grupos.push({ t, n: 1 });
+    });
+    return grupos.map((g) => `${g.n} × ${g.t}`).join(' + ');
   };
   const sugerirPassword = () => {
     const a = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -1007,6 +1014,20 @@
     };
   }
 
+  const claveSerie = (x) => JSON.stringify([x.reps ?? null, x.repsMax ?? null, x.kg ?? null, x.rir ?? null, x.km ?? null, x.zona ?? null]);
+  /** Series → filas «N × iguales» (agrupa las consecutivas idénticas). */
+  function agrupar(series) {
+    const bloques = [];
+    series.forEach((x) => {
+      const ult = bloques[bloques.length - 1];
+      if (ult && claveSerie(ult) === claveSerie(x)) ult.n++;
+      else bloques.push({ ...x, n: 1 });
+    });
+    return bloques.length ? bloques : [{ ...nuevaSerie('reps'), n: 3 }];
+  }
+  /** Filas → una serie por cada repetición del bloque (es lo que se guarda y ve el atleta). */
+  const desagrupar = (bloques) => bloques.flatMap(({ n, ...x }) => Array.from({ length: Math.max(1, n || 1) }, () => ({ ...x })));
+
   async function vistaEditor(idAtleta, modo, xid) {
     const a = atletaPorId(idAtleta);
     if (!a) return ir('#/');
@@ -1020,6 +1041,8 @@
     if (!s) return ir(`#/atleta/${a.id}/sesiones`);
     s = JSON.parse(JSON.stringify(s));
     S.borrador = null;
+    // Las series iguales y seguidas se editan como una sola fila
+    s.items.forEach((it) => (it.bloques = agrupar(it.series || [])));
     const esPlantilla = modo === 'plantilla';
     const volver = esPlantilla ? `#/atleta/${a.id}/sesiones` : `#/atleta/${a.id}/sesion/${s.id}`;
     const lista = el('div.items-editor');
@@ -1034,39 +1057,50 @@
     const editorItem = (it, idx) => {
       const def = defItem(it);
       const filas = el('div.series-editor');
+      // La pauta se edita por bloques: «N series × mismas características». El atleta las ve serie a serie.
       const pintarSeries = () => {
         const km = it.tipo === 'km';
+        const quitar = (i) => (it.bloques.splice(i, 1), pintarSeries());
+        const campoN = (bq, i) =>
+          el('input.n-series', { type: 'number', inputmode: 'numeric', min: 1, max: 20, value: bq.n, 'aria-label': `Fila ${i + 1}: número de ${km ? 'tramos' : 'series'}`, oninput: (e) => ((bq.n = Math.max(1, Math.min(20, Datos.num(e.target.value) || 1))), (resumen.textContent = textoTotal())) });
+        const textoTotal = () => {
+          const t = it.bloques.reduce((x, b) => x + (b.n || 0), 0);
+          return `Total: ${t} ${km ? (t === 1 ? 'tramo' : 'tramos') : t === 1 ? 'serie' : 'series'}`;
+        };
+        const resumen = el('span.total-series', textoTotal());
         filas.replaceChildren(
           km
-            ? el('div.serie-ed.cab', el('span', '#'), el('span', 'Km'), el('span', 'Intensidad'), el('span'))
-            : el('div.serie-ed.serie-fuerza.cab', el('span', '#'), el('span', it.tipo === 'seg' ? 'Segundos (mín–máx)' : 'Repeticiones (mín–máx)'), el('span', 'Kg'), el('span', { title: 'Repeticiones en reserva' }, 'RIR'), el('span')),
-          ...it.series.map((se, i) =>
-            km ? el(
-              'div.serie-ed',
-              el('span.n', i + 1),
-              km
-                ? el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 0.1, value: se.km ?? '', 'aria-label': `Serie ${i + 1}: kilómetros`, oninput: (e) => (se.km = Datos.num(e.target.value)) })
-                : el('input', { type: 'number', inputmode: 'numeric', min: 0, value: se.reps ?? '', 'aria-label': `Serie ${i + 1}: ${it.tipo === 'seg' ? 'segundos' : 'repeticiones'}`, oninput: (e) => (se.reps = Datos.num(e.target.value)) }),
-              km
-                ? el('select', { 'aria-label': `Serie ${i + 1}: zona de intensidad`, onchange: (e) => (se.zona = e.target.value) }, Datos.ZONAS.map((z) => el('option', { value: z, selected: se.zona === z }, Datos.NOMBRES_ZONA[z])))
-                : el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 0.5, value: se.kg ?? '', placeholder: '—', 'aria-label': `Serie ${i + 1}: kilos`, oninput: (e) => (se.kg = Datos.num(e.target.value)) }),
-              el('button.btn.btn-icono.btn-peq', { type: 'button', 'aria-label': 'Quitar serie ' + (i + 1), disabled: it.series.length < 2, onclick: () => (it.series.splice(i, 1), pintarSeries()) }, '✕')
-            ) : el(
-              'div.serie-ed.serie-fuerza',
-              el('span.n', i + 1),
-              el(
-                'span.rango',
-                el('input', { type: 'number', inputmode: 'numeric', min: 0, value: se.reps ?? '', 'aria-label': `Serie ${i + 1}: ${it.tipo === 'seg' ? 'segundos' : 'repeticiones'} mínimas`, oninput: (e) => (se.reps = Datos.num(e.target.value)) }),
-                el('span', { 'aria-hidden': 'true' }, '–'),
-                el('input', { type: 'number', inputmode: 'numeric', min: 0, value: se.repsMax ?? '', placeholder: '—', 'aria-label': `Serie ${i + 1}: ${it.tipo === 'seg' ? 'segundos' : 'repeticiones'} máximas (opcional)`, oninput: (e) => (se.repsMax = Datos.num(e.target.value)) })
-              ),
-              el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 0.5, value: se.kg ?? '', placeholder: '—', 'aria-label': `Serie ${i + 1}: kilos`, oninput: (e) => (se.kg = Datos.num(e.target.value)) }),
-              el('input', { type: 'number', inputmode: 'numeric', min: 0, max: 10, value: se.rir ?? '', placeholder: '—', 'aria-label': `Serie ${i + 1}: RIR (repeticiones en reserva)`, oninput: (e) => (se.rir = Datos.num(e.target.value)) }),
-              el('button.btn.btn-icono.btn-peq', { type: 'button', 'aria-label': 'Quitar serie ' + (i + 1), disabled: it.series.length < 2, onclick: () => (it.series.splice(i, 1), pintarSeries()) }, '✕')
-            )
+            ? el('div.serie-ed.serie-bloque-km.cab', el('span', 'Tramos'), el('span', 'Km'), el('span', 'Intensidad'), el('span'))
+            : el('div.serie-ed.serie-bloque.cab', el('span', 'Series'), el('span', it.tipo === 'seg' ? 'Segundos (mín–máx)' : 'Repeticiones (mín–máx)'), el('span', 'Kg'), el('span', { title: 'Repeticiones en reserva' }, 'RIR'), el('span')),
+          ...it.bloques.map((bq, i) =>
+            km
+              ? el(
+                  'div.serie-ed.serie-bloque-km',
+                  campoN(bq, i),
+                  el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 0.1, value: bq.km ?? '', 'aria-label': `Fila ${i + 1}: kilómetros por tramo`, oninput: (e) => (bq.km = Datos.num(e.target.value)) }),
+                  el('select', { 'aria-label': `Fila ${i + 1}: zona de intensidad`, onchange: (e) => (bq.zona = e.target.value) }, Datos.ZONAS.map((z) => el('option', { value: z, selected: bq.zona === z }, Datos.NOMBRES_ZONA[z]))),
+                  el('button.btn.btn-icono.btn-peq', { type: 'button', 'aria-label': 'Quitar fila ' + (i + 1), disabled: it.bloques.length < 2, onclick: () => quitar(i) }, '✕')
+                )
+              : el(
+                  'div.serie-ed.serie-bloque',
+                  campoN(bq, i),
+                  el(
+                    'span.rango',
+                    el('input', { type: 'number', inputmode: 'numeric', min: 0, value: bq.reps ?? '', 'aria-label': `Fila ${i + 1}: ${it.tipo === 'seg' ? 'segundos' : 'repeticiones'} mínimas`, oninput: (e) => (bq.reps = Datos.num(e.target.value)) }),
+                    el('span', { 'aria-hidden': 'true' }, '–'),
+                    el('input', { type: 'number', inputmode: 'numeric', min: 0, value: bq.repsMax ?? '', placeholder: '—', 'aria-label': `Fila ${i + 1}: ${it.tipo === 'seg' ? 'segundos' : 'repeticiones'} máximas (opcional)`, oninput: (e) => (bq.repsMax = Datos.num(e.target.value)) })
+                  ),
+                  el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 0.5, value: bq.kg ?? '', placeholder: '—', 'aria-label': `Fila ${i + 1}: kilos`, oninput: (e) => (bq.kg = Datos.num(e.target.value)) }),
+                  el('input', { type: 'number', inputmode: 'numeric', min: 0, max: 10, value: bq.rir ?? '', placeholder: '—', 'aria-label': `Fila ${i + 1}: RIR (repeticiones en reserva)`, oninput: (e) => (bq.rir = Datos.num(e.target.value)) }),
+                  el('button.btn.btn-icono.btn-peq', { type: 'button', 'aria-label': 'Quitar fila ' + (i + 1), disabled: it.bloques.length < 2, onclick: () => quitar(i) }, '✕')
+                )
           ),
-          !km && el('p.ayuda', 'RIR: repeticiones en reserva al acabar la serie (0 = al fallo, 2 = podrías hacer 2 más). Deja el máximo vacío si no quieres rango.'),
-          el('button.btn.btn-peq', { type: 'button', onclick: () => (it.series.push(nuevaSerie(it.tipo, it.series[it.series.length - 1])), pintarSeries()) }, km ? '+ Tramo' : '+ Serie')
+          el(
+            'div.pie-series',
+            el('button.btn.btn-peq', { type: 'button', onclick: () => (it.bloques.push({ ...nuevaSerie(it.tipo, it.bloques[it.bloques.length - 1]), n: 1 }), pintarSeries()) }, km ? '+ Añadir tramo' : '+ Añadir serie'),
+            resumen
+          ),
+          !km && el('p.ayuda', 'Cada fila son varias series iguales. Para una prescripción distinta (otra intensidad, otras repeticiones), pulsa «+ Añadir serie». RIR: repeticiones en reserva (0 = al fallo). Deja el máximo vacío si no quieres rango.')
         );
       };
       pintarSeries();
@@ -1100,7 +1134,7 @@
                 onchange: (e) => {
                   const antes = it.tipo;
                   it.tipo = e.target.value;
-                  if ((antes === 'km') !== (it.tipo === 'km')) it.series = it.series.map(() => nuevaSerie(it.tipo));
+                  if ((antes === 'km') !== (it.tipo === 'km')) it.bloques = [{ ...nuevaSerie(it.tipo), n: it.tipo === 'km' ? 1 : 3 }];
                   pintarSeries();
                 },
               },
@@ -1125,14 +1159,14 @@
       const tipo = def.tipo === 'km' || def.grupo === 'Carrera' ? 'km' : id === 'plancha' ? 'seg' : 'reps';
       if (tipo !== it.tipo) {
         it.tipo = tipo;
-        it.series = tipo === 'km' ? [nuevaSerie('km')] : [nuevaSerie(tipo), nuevaSerie(tipo), nuevaSerie(tipo)];
+        it.bloques = [{ ...nuevaSerie(tipo), n: tipo === 'km' ? 1 : 3 }];
       }
     };
 
     const anadir = async () => {
       const id = await elegirEjercicio();
       if (!id) return;
-      const it = { uid: uid(), ej: id, tipo: '', series: [] };
+      const it = { uid: uid(), ej: id, tipo: '', bloques: [] };
       asignarEjercicio(it, id);
       s.items.push(it);
       pintarItems();
@@ -1145,9 +1179,9 @@
       if (!s.items.length) return aviso('Añade al menos un ejercicio.', 'error');
       btn.disabled = true;
       btn.textContent = 'Guardando…';
-      const items = s.items.map((it) => ({
+      const items = s.items.map(({ bloques, ...it }) => ({
         ...it,
-        series: it.series.map((x) =>
+        series: desagrupar(bloques).map((x) =>
           it.tipo === 'km' ? { km: x.km, zona: x.zona || 'Z2' } : { reps: x.reps, repsMax: x.repsMax != null && x.repsMax > x.reps ? x.repsMax : null, kg: x.kg, rir: x.rir ?? null }
         ),
       }));

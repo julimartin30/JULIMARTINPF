@@ -6,7 +6,7 @@ App web (instalable en el móvil) para que un entrenador planifique las sesiones
 
 - **Entrenador:** ve una tarjeta por atleta (con su foto). Al pulsarla se abre su ficha:
   - **Perfil:** el mismo perfil que ve el atleta (con su evolución debajo), también editable.
-  - **Sesiones:** diseña las sesiones de ese atleta: título, ejercicios y, por cada serie, un rango de repeticiones (p. ej. 8–10), kilos y RIR (repeticiones en reserva) como medida de intensidad; o kilómetros y zona en la carrera. También descansos e indicaciones. Se pueden duplicar o copiar a otro atleta.
+  - **Sesiones:** diseña las sesiones de ese atleta: título y ejercicios. Cada ejercicio se pauta por filas: número de series y sus características (rango de repeticiones, p. ej. 8–10, kilos y RIR como medida de intensidad; o kilómetros y zona en la carrera). Para series con otra prescripción, «+ Añadir serie» crea otra fila: p. ej. 3 × 8–10 · 80 kg · RIR 2 + 2 × 5–6 · 90 kg · RIR 1. El atleta ve cada serie por separado. También descansos e indicaciones. Se pueden duplicar o copiar a otro atleta.
   - **Planificación:** calendario mensual. Pulsando un día se añaden una o varias de las sesiones diseñadas (y se pueden repetir varias semanas). Cada sesión aparece en el día con un color según lo que ha cumplido el atleta; al pulsarla se ve serie a serie lo pautado frente a lo realizado.
   - **Alimentación:** pautas las kcal diarias con su reparto de macros (proteínas, hidratos y grasas en gramos; la app calcula el % de las kcal y los g/kg con su último peso) e indicaciones. Ves lo que registra el atleta día a día frente a la pauta.
   - **Pasos:** pautas los pasos diarios (con la misma rueda) y ves los que registra el atleta y cuántos días la cumple.
