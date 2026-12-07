@@ -13,7 +13,7 @@ App web (instalable en el móvil) para que un entrenador planifique las sesiones
 
 Las pautas de alimentación y pasos se guardan con la fecha desde la que rigen, así queda el historial de cambios.
 - **Atleta:** cinco pestañas:
-  - **Mi perfil** (se abre al entrar): foto, altura, peso (de la última medición), IMC, edad y deporte; objetivos a corto, medio y largo plazo; y consideraciones (lesiones, alergias, horarios, material…). Lo pueden editar el atleta y el entrenador. Debajo, la **evolución** (ver más abajo).
+  - **Mi perfil** (se abre al entrar): foto, altura, peso (de la última medición), IMC, edad y deporte; objetivos a corto, medio y largo plazo (cada línea, un punto de la lista); y consideraciones (lesiones, alergias, horarios, material…). Lo pueden editar el atleta y el entrenador. Debajo, la **evolución** (ver más abajo).
   - **Calendario:** vista mensual con toda su preparación. Arriba, el resumen de hoy: la sesión que le toca, la pauta de alimentación (kcal y macros) y la de pasos, con lo que lleva registrado, más las sesiones que tenga sin registrar de la semana. Pulsando una sesión se abre el registro:
     - Al empezar, indica su **readiness** (0–5, con caritas de colores): cómo de preparado y motivado llega.
     - Cada ejercicio es una tarjeta plegable. Al desplegarla ve la ilustración y anota, por serie, repeticiones, kilos y RIR. Al final pulsa **«Ejercicio completado»**: la tarjeta se pliega con ✓ y se abre la siguiente.

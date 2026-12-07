@@ -627,3 +627,11 @@ body.en-acceso main { padding-top: 0; }
   .serie-ed.serie-bloque-km { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.6fr) 34px; gap: 5px; }
   .serie-ed.serie-bloque.cab span, .serie-ed.serie-bloque-km.cab span { font-size: 0.62rem; }
 }
+
+/* Objetivos del perfil: un punto por línea */
+.lista-objetivos { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.lista-objetivos li { position: relative; padding-left: 18px; line-height: 1.35; }
+.lista-objetivos li::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.plazo-corto .lista-objetivos li::before { background: var(--acento); }
+.plazo-medio .lista-objetivos li::before { background: var(--tinta); }
+.plazo-largo .lista-objetivos li::before { background: #8a867e; }

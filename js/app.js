@@ -1494,7 +1494,7 @@
         el(
           'div.objetivos-plazo',
           PLAZOS.map(([k, t, , cuando]) =>
-            el('section.tarjeta.plazo.plazo-' + k, el('div.plazo-cab', el('b', t), el('small', cuando)), obj[k] ? parrafos(obj[k]) : el('p.meta', 'Sin definir'))
+            el('section.tarjeta.plazo.plazo-' + k, el('div.plazo-cab', el('b', t), el('small', cuando)), obj[k] ? el('ul.lista-objetivos', String(obj[k]).split('\n').map((l) => l.replace(/^\s*[-•·*]\s*/, '').trim()).filter(Boolean).map((l) => el('li', l))) : el('p.meta', 'Sin definir'))
           )
         ),
         el('h2.titulo-seccion', 'Consideraciones'),
@@ -1568,7 +1568,8 @@
       el(
         'section.tarjeta',
         el('h2', 'Objetivos'),
-        PLAZOS.map(([k, t, ej, cuando]) => campo(`${t} (${cuando.toLowerCase()})`, el('textarea', { rows: 2, placeholder: ej, oninput: (e) => (x.objetivos[k] = e.target.value) }, x.objetivos[k] || '')))
+        el('p.ayuda', 'Escribe un objetivo por línea: cada línea aparecerá como un punto de la lista.'),
+        PLAZOS.map(([k, t, ej, cuando]) => campo(`${t} (${cuando.toLowerCase()})`, el('textarea', { rows: 3, placeholder: ej, oninput: (e) => (x.objetivos[k] = e.target.value) }, x.objetivos[k] || '')))
       ),
       el(
         'section.tarjeta',
